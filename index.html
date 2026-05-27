@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>情報Ⅰ：感染症シミュレーション教材</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f4f9; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; padding: 15px; background: #eee; border-radius: 8px; }
+        label { font-size: 0.9em; font-weight: bold; }
+        input { width: 100%; }
+        button { grid-column: span 2; padding: 10px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; }
+        button:hover { background: #0056b3; }
+        canvas { max-width: 100%; }
+        .description { font-size: 0.85em; color: #555; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>感染症拡大シミュレーター</h2>
+    <p class="description">パラメータを調整して「シミュレーション開始」を押してください。</p>
+    
+    <div class="controls">
+        <div>
+            <label>感染率 (β): <span id="beta_val">0.3</span></label>
+            <input type="range" id="beta" min="0" max="1" step="0.05" value="0.3" oninput="document.getElementById('beta_val').innerText=this.value">
+        </div>
+        <div>
+            <label>回復率 (γ): <span id="gamma_val">0.1</span></label>
+            <input type="range" id="gamma" min="0" max="0.5" step="0.01" value="0.1" oninput="document.getElementById('gamma_val').innerText=this.value">
+        </div>
+        <div>
+            <label>初期感染者数: <span id="init_val">1</span></label>
+            <input type="range" id="init_i" min="1" max="10" step="1" value="1" oninput="document.getElementById('init_val').innerText=this.value">
+        </div>
+        <div>
+            <label>シミュレーション日数: 150日</label>
+        </div>
+        <button onclick="runSimulation()">シミュレーション開始</button>
+    </div>
+
+    <canvas id="sirChart"></canvas>
+
+    <div class="description">
+        <ul>
+            <li><b>S (青):</b> 未感染者。まだ感染していない人。</li>
+            <li><b>I (赤):</b> 感染者。他人に感染させる可能性がある人。</li>
+            <li><b>R (緑):</b> 回復者。免疫を獲得したか、隔離された人。</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+let myChart = null;
+
+function runSimulation() {
+    const N = 1000; // 総人口
+    let S = N - parseInt(document.getElementById('init_i').value);
+    let I = parseInt(document.getElementById('init_i').value);
+    let R = 0;
+    
+    const beta = parseFloat(document.getElementById('beta').value);
+    const gamma = parseFloat(document.getElementById('gamma').value);
+    const days = 150;
+
+    let sData = [], iData = [], rData = [], labels = [];
+
+    // 数理モデル（差分方程式）による計算
+    for (let t = 0; t <= days; t++) {
+        sData.push(S);
+        iData.push(I);
+        rData.push(R);
+        labels.push("Day " + t);
+
+        // 次の日の状態を計算
+        // dS = -β * S * I / N
+        // dI = β * S * I / N - γ * I
+        // dR = γ * I
+        let newS = S - (beta * S * I / N);
+        let newI = I + (beta * S * I / N) - (gamma * I);
+        let newR = R + (gamma * I);
+
+        S = Math.max(0, newS);
+        I = Math.max(0, newI);
+        R = Math.min(N, newR);
+    }
+
+    renderChart(labels, sData, iData, rData);
+}
+
+function renderChart(labels, sData, iData, rData) {
+    const ctx = document.getElementById('sirChart').getContext('2d');
+    if (myChart) { myChart.destroy(); }
+    
+    myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'S (未感染)', data: sData, borderColor: 'blue', fill: false, tension: 0.1 },
+                { label: 'I (感染者)', data: iData, borderColor: 'red', fill: false, tension: 0.1 },
+                { label: 'R (回復者)', data: rData, borderColor: 'green', fill: false, tension: 0.1 }
+            ]
+        },
+        options: {
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: '人数' } },
+                x: { title: { display: true, text: '経過日数' } }
+            }
+        }
+    });
+}
+
+// 初回実行
+runSimulation();
+</script>
+</body>
+</html>
